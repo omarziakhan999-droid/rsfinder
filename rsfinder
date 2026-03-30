@@ -1,0 +1,356 @@
+local Players = game:GetService("Players")
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
+local player = Players.LocalPlayer
+
+local PLACE_ID = 109983668079237  -- Steal a Brainrot (confirmed)
+
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "RSJoiner"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = game:GetService("CoreGui")
+
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 500, 0, 200)
+mainFrame.Position = UDim2.new(0.5, -250, 0.5, -100)
+mainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+mainFrame.BorderSizePixel = 0
+mainFrame.Parent = screenGui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 14)
+corner.Parent = mainFrame
+
+
+local titleBar = Instance.new("Frame")
+titleBar.Size = UDim2.new(1, 0, 0, 50)
+titleBar.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+titleBar.BorderSizePixel = 0
+titleBar.Parent = mainFrame
+
+local titleCorner = Instance.new("UICorner")
+titleCorner.CornerRadius = UDim.new(0, 14)
+titleCorner.Parent = titleBar
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 1, 0)
+title.BackgroundTransparency = 1
+title.Text = "RSJoiner"
+title.TextColor3 = Color3.fromRGB(255, 70, 70)
+title.TextScaled = true
+title.Font = Enum.Font.GothamBlack
+title.Parent = titleBar
+
+
+local hopButton = Instance.new("TextButton")
+hopButton.Size = UDim2.new(0.85, 0, 0, 90)
+hopButton.Position = UDim2.new(0.075, 0, 0.42, 0)
+hopButton.BackgroundColor3 = Color3.fromRGB(190, 30, 30)
+hopButton.Text = "SERVERHOP"
+hopButton.TextColor3 = Color3.new(1, 1, 1)
+hopButton.TextScaled = true
+hopButton.Font = Enum.Font.GothamBold
+hopButton.Parent = mainFrame
+
+local btnCorner = Instance.new("UICorner")
+btnCorner.CornerRadius = UDim.new(0, 12)
+btnCorner.Parent = hopButton
+
+
+local dragging = false
+local dragInput
+local dragStart
+local startPos
+
+titleBar.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = mainFrame.Position
+		
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+titleBar.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		dragInput = input
+	end
+end)
+
+game:GetService("UserInputService").InputChanged:Connect(function(input)
+	if input == dragInput and dragging then
+		local delta = input.Position - dragStart
+		mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+	end
+end)
+
+
+hopButton.MouseEnter:Connect(function()
+	hopButton.BackgroundColor3 = Color3.fromRGB(240, 50, 50)
+end)
+hopButton.MouseLeave:Connect(function()
+	hopButton.BackgroundColor3 = Color3.fromRGB(190, 30, 30)
+end)
+
+
+hopButton.MouseButton1Click:Connect(function()
+	if hopButton.Active == false then return end
+	
+	hopButton.Text = "FETCHING PUBLIC SERVERS..."
+	hopButton.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+	hopButton.Active = false
+
+	local currentJobId = game.JobId
+	local foundNewServer = false
+
+	local success, response = pcall(function()
+		return HttpService:JSONDecode(game:HttpGet(
+			"https://games.roblox.com/v1/games/" .. PLACE_ID .. "/servers/Public?limit=100&sortOrder=Asc"
+		))
+	end)
+
+	if success and response and response.data then
+		for _, server in ipairs(response.data) do
+			if server.id ~= currentJobId and server.playing < server.maxPlayers then
+				-- Found a different public server!
+				pcall(function()
+					TeleportService:TeleportToPlaceInstance(PLACE_ID, server.id, player)
+				end)
+				foundNewServer = true
+				hopButton.Text = "HOPPING TO NEW SERVER #" .. server.id
+				break
+			end
+		end
+	end
+
+	if not foundNewServer then
+		hopButton.Text = "NO OTHER SERVERS - TRY AGAIN"
+		task.wait(2)
+	end
+
+	-- Reset button
+	task.wait(8)
+	if hopButton and hopButton.Parent then
+		hopButton.Text = "SERVERHOP"
+		hopButton.BackgroundColor3 = Color3.fromRGB(190, 30, 30)
+		hopButton.Active = true
+	end
+end)
+
+print("✅ RSJoiner loaded - REAL different server mode")
+print("This version fetches live public servers and skips your current one.")
+print("Click SERVERHOP → it will take you to a completely different server.")
+
+
+
+
+
+
+
+
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local infiniteJumpEnabled = true   -- Auto ON
+
+-- Very safe & smooth Infinite Jump
+UserInputService.JumpRequest:Connect(function()
+	if not infiniteJumpEnabled then return end
+
+	local character = player.Character
+	if not character then return end
+
+	local humanoid = character:FindFirstChild("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+
+	if humanoid and root then
+		-- Only boost if you're actually falling (prevents spamming while on ground)
+		if humanoid:GetState() == Enum.HumanoidStateType.Freefall or
+		   humanoid:GetState() == Enum.HumanoidStateType.FallingDown then
+			
+			-- Gentle upward boost instead of forcing Jumping state
+			root.Velocity = Vector3.new(root.Velocity.X, 50, root.Velocity.Z)
+		end
+	end
+end)
+
+-- Respawn support
+player.CharacterAdded:Connect(function()
+	task.wait(0.5)
+end)
+
+-- Toggle with J key (press J to disable if you're dying)
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then return end
+	if input.KeyCode == Enum.KeyCode.J then
+		infiniteJumpEnabled = not infiniteJumpEnabled
+		print("Auto Infinite Jump:", infiniteJumpEnabled and "ENABLED" or "DISABLED")
+	end
+end)
+
+print("✅ Safest Auto Infinite Jump loaded!")
+print("• Press SPACE multiple times in air to jump higher")
+print("• Press J to toggle ON/OFF if you die")
+print("• Completely invisible (no GUI)")
+
+
+
+
+
+
+
+
+
+
+
+
+
+-- ✅ Final Safe Speed 40 (Velocity Method) for Xeno Executor
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local speedEnabled = false
+local speedValue = 40
+
+-- Create GUI
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "SafeSpeedGUI"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = game:GetService("CoreGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 260, 0, 160)
+frame.Position = UDim2.new(0.5, -130, 0.5, -80)
+frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+frame.BorderSizePixel = 0
+frame.Parent = screenGui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 14)
+corner.Parent = frame
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 45)
+title.BackgroundTransparency = 1
+title.Text = "SAFE SPEED 40"
+title.TextColor3 = Color3.fromRGB(255, 70, 70)
+title.TextScaled = true
+title.Font = Enum.Font.GothamBlack
+title.Parent = frame
+
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Size = UDim2.new(0.85, 0, 0, 65)
+toggleBtn.Position = UDim2.new(0.075, 0, 0.42, 0)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(40, 130, 40)
+toggleBtn.Text = "SPEED: OFF (40)"
+toggleBtn.TextColor3 = Color3.new(1, 1, 1)
+toggleBtn.TextScaled = true
+toggleBtn.Font = Enum.Font.GothamBold
+toggleBtn.Parent = frame
+
+local btnCorner = Instance.new("UICorner")
+btnCorner.CornerRadius = UDim.new(0, 10)
+btnCorner.Parent = toggleBtn
+
+-- Draggable
+local dragging = false
+local dragInput
+local dragStart
+local startPos
+
+title.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = frame.Position
+	end
+end)
+
+title.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = false
+	end
+end)
+
+title.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		dragInput = input
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if dragging and input == dragInput then
+		local delta = input.Position - dragStart
+		frame.Position = UDim2.new(
+			startPos.X.Scale, startPos.X.Offset + delta.X,
+			startPos.Y.Scale, startPos.Y.Offset + delta.Y
+		)
+	end
+end)
+
+-- Safe Velocity Speed
+local speedConnection = nil
+
+local function enableSpeed()
+	if speedConnection then speedConnection:Disconnect() end
+	
+	speedConnection = RunService.Heartbeat:Connect(function()
+		local char = player.Character
+		if not char then return end
+		
+		local hum = char:FindFirstChild("Humanoid")
+		local root = char:FindFirstChild("HumanoidRootPart")
+		
+		if hum and root and hum.MoveDirection.Magnitude > 0 then
+			local move = hum.MoveDirection * speedValue
+			root.Velocity = Vector3.new(move.X, root.Velocity.Y, move.Z)
+		end
+	end)
+end
+
+local function disableSpeed()
+	if speedConnection then
+		speedConnection:Disconnect()
+		speedConnection = nil
+	end
+end
+
+-- Toggle
+toggleBtn.MouseButton1Click:Connect(function()
+	speedEnabled = not speedEnabled
+	
+	if speedEnabled then
+		toggleBtn.Text = "SPEED: ON (40)"
+		toggleBtn.BackgroundColor3 = Color3.fromRGB(50, 170, 50)
+		enableSpeed()
+	else
+		toggleBtn.Text = "SPEED: OFF (40)"
+		toggleBtn.BackgroundColor3 = Color3.fromRGB(40, 130, 40)
+		disableSpeed()
+	end
+end)
+
+-- Respawn support
+player.CharacterAdded:Connect(function()
+	task.wait(0.6)
+	if speedEnabled then
+		enableSpeed()
+	end
+end)
+
+print("✅ Safe Speed 40 is ready!")
+print("• Drag by title bar")
+print("• Toggle ON/OFF")
+print("• No more dying after 10 seconds")
